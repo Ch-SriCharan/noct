@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Patient Follow-up Agent · Dashboard</title>
+  <meta name="description"
+    content="AI-powered post-surgery patient monitoring dashboard with Claude AI and Twilio WhatsApp integration.">
+  <link rel="stylesheet" href="./style.css">
+  <link rel="icon"
+    href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🏥</text></svg>">
+</head>
+
+<body>
+  <div class="layout">
+
+    <!-- ── Sidebar ──────────────────────────────────────────────────────── -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-logo">
+        <div class="logo-icon">🏥</div>
+        <div class="logo-text">
+          <h1>MediFollowup</h1>
+          <p>AI Patient Monitor</p>
+        </div>
+      </div>
+
+      <nav class="nav-section">
+        <div class="nav-label">Overview</div>
+        <div class="nav-item active" data-page="dashboard" id="nav-dashboard" onclick="switchPage('dashboard')">
+          <span class="nav-icon">📊</span> Dashboard
+        </div>
+        <div class="nav-item" data-page="patients" id="nav-patients" onclick="switchPage('patients')">
+          <span class="nav-icon">👥</span> Patients
+        </div>
+        <div class="nav-item" data-page="alerts" id="nav-alerts" onclick="switchPage('alerts')">
+          <span class="nav-icon">🚨</span> Alerts
+          <span class="nav-badge" id="alert-badge" style="display:none">0</span>
+        </div>
+
+        <div class="nav-label" style="margin-top:12px">Tools</div>
+        <div class="nav-item" data-page="simulate" id="nav-simulate" onclick="switchPage('simulate')">
+          <span class="nav-icon">🧪</span> Simulate Reply
+        </div>
+        <div class="nav-item" data-page="scheduler" id="nav-scheduler" onclick="switchPage('scheduler')">
+          <span class="nav-icon">⏰</span> Scheduler
+        </div>
+        <div class="nav-item" data-page="addpatient" id="nav-addpatient" onclick="switchPage('addpatient')">
+          <span class="nav-icon">➕</span> Add Patient
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-pill">
+          <div class="status-dot" id="api-status-dot"></div>
+          <span id="api-status-text">Checking API…</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ── Main content ──────────────────────────────────────────────────── -->
+    <main class="main">
+
+      <!-- ── Dashboard page ──────────────────────────────────────────────── -->
+      <div class="page active" id="page-dashboard">
+        <div class="page-header">
+          <div>
+            <h2>Dashboard</h2>
+            <p>Real-time overview of patient recovery monitoring</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-ghost btn-sm" onclick="refreshAll()">🔄 Refresh</button>
+            <button class="btn btn-primary btn-sm" id="seed-btn" onclick="seedPatients()">🌱 Seed Demo Data</button>
+          </div>
+        </div>
+
+        <div class="stats-grid" id="stats-grid">
+          <div class="stat-card purple">
+            <div class="stat-label">Total Patients</div>
+            <div class="stat-value" id="stat-total">—</div>
+            <div class="stat-sub">Registered in system</div>
+          </div>
+          <div class="stat-card green">
+            <div class="stat-label">🟢 Green</div>
+            <div class="stat-value" id="stat-green">—</div>
+            <div class="stat-sub">Recovering normally</div>
+          </div>
+          <div class="stat-card yellow">
+            <div class="stat-label">🟡 Yellow</div>
+            <div class="stat-value" id="stat-yellow">—</div>
+            <div class="stat-sub">Moderate concern</div>
+          </div>
+          <div class="stat-card red">
+            <div class="stat-label">🔴 Red Alerts</div>
+            <div class="stat-value" id="stat-red">—</div>
+            <div class="stat-sub">Doctor escalations</div>
+          </div>
+        </div>
+
+        <!-- Recent patients -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <div class="icon">👥</div>
+              Recent Patients
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="switchPage('patients')">View all →</button>
+          </div>
+          <div class="table-wrap">
+            <table id="dashboard-patient-table">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Surgery</th>
+                  <th>Surgery Date</th>
+                  <th>Risk</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="dashboard-patient-tbody">
+                <tr>
+                  <td colspan="5">
+                    <div class="empty-state">
+                      <div class="spinner"></div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Recent alerts -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <div class="icon">🚨</div>
+              Recent Alerts
+            </div>
+            <button class="btn btn-ghost btn-sm" onclick="switchPage('alerts')">View all →</button>
+          </div>
+          <div class="card-body" id="dashboard-alerts-body">
+            <div class="empty-state">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Patients page ────────────────────────────────────────────────── -->
+      <div class="page" id="page-patients">
+        <div class="page-header">
+          <div>
+            <h2>Patients</h2>
+            <p>All registered patients and their recovery status</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-ghost btn-sm" onclick="loadPatients()">🔄 Refresh</button>
+            <button class="btn btn-primary btn-sm" onclick="switchPage('addpatient')">➕ Add Patient</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Patient</th>
+                  <th>Surgery Type</th>
+                  <th>Surgery Date</th>
+                  <th>Risk Level</th>
+                  <th>Doctor</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="patient-tbody">
+                <tr>
+                  <td colspan="7">
+                    <div class="empty-state">
+                      <div class="spinner"></div>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Alerts page ──────────────────────────────────────────────────── -->
+      <div class="page" id="page-alerts">
+        <div class="page-header">
+          <div>
+            <h2>Doctor Alerts</h2>
+            <p>All red-level escalations sent to doctors</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="loadAlerts()">🔄 Refresh</button>
+        </div>
+        <div id="alerts-container">
+          <div class="empty-state">
+            <div class="spinner"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Simulate page ────────────────────────────────────────────────── -->
+      <div class="page" id="page-simulate">
+        <div class="page-header">
+          <div>
+            <h2>Simulate Patient Reply</h2>
+            <p>Test the AI analysis engine by simulating a WhatsApp webhook</p>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <div class="icon">🧪</div>
+              Webhook Simulation
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="sim-panel">
+              <h4>⚡ About this tool</h4>
+              <p>This sends a POST to <code>/webhook/whatsapp</code> as if Twilio forwarded a patient message. The phone
+                number must match a registered patient. Claude will analyze the reply and respond appropriately.</p>
+            </div>
+            <br>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="sim-phone">Patient Phone (must match a registered patient)</label>
+                <input type="text" id="sim-phone" placeholder="+15550001001">
+              </div>
+              <div class="form-group full">
+                <label for="sim-body">Patient Message</label>
+                <textarea id="sim-body" rows="3"
+                  placeholder="e.g. I have severe pain level 9 and a fever of 102F. Can barely move."></textarea>
+              </div>
+            </div>
+            <div class="form-actions" style="margin-top:16px">
+              <button class="btn btn-ghost" onclick="fillSimExample('green')">💚 Fill Green Example</button>
+              <button class="btn btn-ghost" onclick="fillSimExample('yellow')">💛 Fill Yellow Example</button>
+              <button class="btn btn-ghost" onclick="fillSimExample('red')">❤️ Fill Red Example</button>
+              <button class="btn btn-primary" id="sim-btn" onclick="simulateReply()">▶️ Send Simulation</button>
+            </div>
+            <br>
+            <div id="sim-result" style="display:none">
+              <div class="section-divider"><span>Result</span></div>
+              <br>
+              <div class="json-block" id="sim-result-json"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Scheduler page ───────────────────────────────────────────────── -->
+      <div class="page" id="page-scheduler">
+        <div class="page-header">
+          <div>
+            <h2>Scheduler Jobs</h2>
+            <p>APScheduler background jobs for automated check-ins</p>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="loadJobs()">🔄 Refresh</button>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <div class="icon">⏰</div>
+              Scheduled Check-ins
+            </div>
+            <span class="badge badge-neutral" id="job-count">Loading…</span>
+          </div>
+          <div class="card-body" id="jobs-body">
+            <div class="empty-state">
+              <div class="spinner"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Add Patient page ─────────────────────────────────────────────── -->
+      <div class="page" id="page-addpatient">
+        <div class="page-header">
+          <div>
+            <h2>Add Patient</h2>
+            <p>Register a new patient and schedule automated check-ins</p>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">
+              <div class="icon">➕</div>
+              Patient Registration
+            </div>
+          </div>
+          <div class="card-body">
+            <form id="add-patient-form" onsubmit="addPatient(event)">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="ap-name">Full Name *</label>
+                  <input type="text" id="ap-name" required placeholder="Jane Doe">
+                </div>
+                <div class="form-group">
+                  <label for="ap-phone">Patient Phone (E.164) *</label>
+                  <input type="tel" id="ap-phone" required placeholder="+14155551234">
+                </div>
+                <div class="form-group">
+                  <label for="ap-surgery-type">Surgery Type *</label>
+                  <input type="text" id="ap-surgery-type" required placeholder="Appendectomy">
+                </div>
+                <div class="form-group">
+                  <label for="ap-surgery-date">Surgery Date *</label>
+                  <input type="date" id="ap-surgery-date" required>
+                </div>
+                <div class="form-group full">
+                  <label for="ap-doctor-phone">Doctor Phone (E.164) *</label>
+                  <input type="tel" id="ap-doctor-phone" required placeholder="+14155559999">
+                </div>
+              </div>
+              <div class="form-actions" style="margin-top:24px">
+                <button type="button" class="btn btn-ghost" onclick="resetPatientForm()">Clear</button>
+                <button type="submit" class="btn btn-primary" id="add-patient-btn">➕ Register Patient</button>
+              </div>
+            </form>
+            <div id="add-result" style="display:none;margin-top:20px">
+              <div class="section-divider"><span>Result</span></div>
+              <br>
+              <div class="json-block" id="add-result-json"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ── Patient History Modal ────────────────────────────────────────────── -->
+  <div class="modal-backdrop" id="history-modal" onclick="closeModal(event)">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-patient-name">Patient History</h3>
+          <p id="modal-patient-sub"></p>
+        </div>
+        <button class="modal-close" onclick="closeHistoryModal()">✕</button>
+      </div>
+      <div class="modal-body" id="modal-body">
+        <div class="empty-state">
+          <div class="spinner"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Toast container ──────────────────────────────────────────────────── -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <script src="./app.js"></script>
+</body>
+
+</html>
